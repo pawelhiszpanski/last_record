@@ -15,6 +15,10 @@ The prologue and eight chapters contain 34 SQL missions, including eight side le
 - **My skills** tracks practice and suggests reviews. The evidence board and conversation archive help you revisit the story.
 - **The catalogue trail** is an independent case with three queries and a verdict.
 
+## Mission keyboard controls
+
+Use **↑ / ↓** to select a suggestion and **Tab** to insert it. **Ctrl+Space** opens the suggestion list. Press **Escape**, then **Tab** to leave the editor. Drag the bottom edge of the editor to resize it or use **Focus mode** to hide both side panels.
+
 ## Run locally
 
 Use Node.js 22.12 or later and npm.

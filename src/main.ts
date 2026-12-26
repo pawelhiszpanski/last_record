@@ -2,7 +2,7 @@ import { explore, trace, remember, historyDialog } from './lab'
 import { formatSql } from './querySteps'
 import { hearing, playScene, scenes } from './story'
 import { basicSetup, EditorView } from 'codemirror'
-import { autocompletion } from '@codemirror/autocomplete'
+import { editorKeys } from './editorKeys'
 import { sql, SQLite } from '@codemirror/lang-sql'
 import { setDiagnostics } from '@codemirror/lint'
 import { chapters, missions, tables, type Cell, type Mission, type Medal } from './case'
@@ -1043,7 +1043,7 @@ function evidence(detailed = false, showRoute = false,extraOnly=false) {
 }
 
 const editorTheme = EditorView.theme({
-  '&': { minHeight: '175px', backgroundColor: '#151813', color: '#f3edde' },
+  '&': { height:'100%', backgroundColor: '#151813', color: '#f3edde' },
   '.cm-content': { fontFamily: 'Consolas, monospace', padding: '14px 0', caretColor: '#f2c881' },
   '.cm-gutters': { backgroundColor: '#181b16', color: '#a7a795', border: 'none' },
   '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: '#22261e' },
@@ -1138,6 +1138,7 @@ function showMission(mission: Mission, snapshot?: Attempt, restarting=false) {
     <main class="wrap mission" tabindex="-1">
       <div class="mission-heading">${plate(chapters.find(c=>c.levels.includes(mission.id))!.number)}<div><p class="eyebrow">${storyTime(mission.id)} · ${t('MISJA', 'MISSION')} ${mission.id}</p><h1>${esc(copy.title)}</h1></div>
       <div class="mission-tools">
+      <button class="button secondary" id="focus-mode" aria-pressed="false">${t('Tryb skupienia','Focus mode')}</button>
       <div class="clock"><span>${t('Czas próby', 'Elapsed Time')}</span><time id="timer">00:00</time></div></div></div>
       <div class="workspace" data-file-open="${evidenceExpanded}">
         <div class="stack">
@@ -1166,15 +1167,14 @@ function showMission(mission: Mission, snapshot?: Attempt, restarting=false) {
           </section>
         </div>
         <div class="stack">
-          <section class="panel console"><h2>${t('Edytor SQL', 'SQL Editor')}</h2><div id="editor"></div>
+          <section class="panel console"><div class="editor-heading"><h2>${t('Edytor SQL', 'SQL Editor')}</h2><small>${t('↑ ↓ wybór · Tab uzupełnia','↑ ↓ select · Tab completes')}</small></div><div id="editor"></div>
             <div class="actions"><button class="button primary" id="run" aria-keyshortcuts="Control+Enter Meta+Enter">${t('Uruchom SQL', 'Run SQL')}</button><kbd>Ctrl / ⌘ + Enter</kbd>
               <button class="text-button" id="restart">${t('Zacznij próbę od nowa', 'Restart Attempt')}</button></div>
             <div class="actions sql-tools"><button class="text-button" id="steps">${t('Krok po kroku','Step by step')}</button>
               <button class="text-button" id="format">${t('Formatuj SQL','Format SQL')}</button>
               <button class="text-button" id="history">${t('Historia','History')}</button></div>
-            <div id="feedback" class="feedback" role="status"></div>
           </section>
-          <section class="panel results"><h2>${t('Wynik zapytania', 'Query Results')}</h2><div id="results"><p class="muted">${t('Uruchom zapytanie, aby zobaczyć dane.', 'Run a query to see the data.')}</p></div></section>
+          <section class="panel results"><h2>${t('Wynik zapytania', 'Query Results')}</h2><div id="feedback" class="feedback" role="status"></div><div id="results"><p class="muted">${t('Uruchom zapytanie, aby zobaczyć dane.', 'Run a query to see the data.')}</p></div></section>
         </div>
         <div class="file-slot">
           <button class="file-toggle" id="toggle-evidence" type="button" aria-label="${evidenceToggleLabel()}" title="${evidenceToggleLabel()}" aria-expanded="${evidenceExpanded}" aria-controls="file-content"><span aria-hidden="true">▤</span></button>
@@ -1185,6 +1185,14 @@ function showMission(mission: Mission, snapshot?: Attempt, restarting=false) {
     </main>`)
   attempt = { ...(snapshot ?? progress.drafts[mission.id] ?? { sql: '', elapsed: 0, hints: 0, solution: false }),
     mission, started: first || document.hidden || snapshot?.complete ? null : performance.now(), complete: snapshot?.complete ?? false }
+  const workspace=document.querySelector<HTMLElement>('.workspace')!
+  const focusMode=document.querySelector<HTMLButtonElement>('#focus-mode')!
+  focusMode.onclick=()=>{
+    const active=workspace.classList.toggle('focused')
+    focusMode.setAttribute('aria-pressed',String(active))
+    focusMode.textContent=active?t('Pokaż panele','Show panels'):t('Tryb skupienia','Focus mode')
+    editor?.focus()
+  }
   const toggle = document.querySelector<HTMLButtonElement>('#toggle-evidence')!
   toggle.addEventListener('click', () => {
     evidenceExpanded = !evidenceExpanded
@@ -1203,7 +1211,7 @@ function showMission(mission: Mission, snapshot?: Attempt, restarting=false) {
       basicSetup, editorTheme, EditorView.lineWrapping,
       EditorView.contentAttributes.of({ 'aria-label': t('Zapytanie SQL', 'SQL query'), spellcheck: 'false' }),
       sql({ dialect: SQLite, schema: Object.fromEntries(mission.tables.map(name => [name, tables[name].columns])) }),
-      autocompletion({ activateOnTyping: true }),
+      editorKeys(),
       EditorView.updateListener.of(update => {
         if (!update.docChanged || !attempt || attempt.complete) return
         attempt.sql = update.state.doc.toString()
@@ -1385,6 +1393,7 @@ function runSql() {
   const current = attempt
   if (!editor || !current || current.complete || worker) return
   const input = editor.state.doc.toString()
+  document.querySelector('.panel.results')?.scrollTo(0,0)
   if (!input.trim()) return reportError(t('Wpisz zapytanie SQL, aby je uruchomić.', 'Enter a SQL query to run it.'), input)
   editor.dispatch(setDiagnostics(editor.state, []))
   const run = document.querySelector<HTMLButtonElement>('#run')!
