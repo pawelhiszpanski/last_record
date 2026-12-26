@@ -273,8 +273,8 @@ td i { color: var(--muted); }
   background: url('./assets/intro-archive.png') center 42% / cover no-repeat;
   opacity: 0; transition: opacity .85s ease, transform 1s ease;
 }
-.intro-inspector { clip-path: inset(0 49% 0 0); transform: translateX(-24px); }
-.intro-guard { clip-path: inset(0 0 0 49%); transform: translateX(24px); }
+.intro-inspector { mask-image:linear-gradient(to right,#000 35%,transparent 60%); transform:translateX(-24px); }
+.intro-guard { mask-image:linear-gradient(to left,#000 35%,transparent 60%); transform:translateX(24px); }
 .intro[data-portrait="inspector"] .intro-inspector,
 .intro[data-portrait="guard"] .intro-guard,
 .intro[data-portrait="both"] .intro-visual { opacity: 1; transform: translateX(0); }
