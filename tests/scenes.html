@@ -1,0 +1,28 @@
+<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Przegląd scen</title><body><main class="wrap"></main><script type="module">
+import '../src/style.css'
+import { hearing,scenes,playScene } from '../src/story.ts'
+import { setLanguage } from '../src/language.ts'
+const main=document.querySelector('main')
+function dialog(html){
+ const d=document.createElement('dialog')
+ d.innerHTML=html
+ document.body.append(d)
+ d.showModal()
+ d.onclose=()=>d.remove()
+ return d
+}
+for(const lang of ['pl','en'])for(const [id,scene] of Object.entries(scenes({approach:'wait'}))){
+ const b=document.createElement('button')
+ b.textContent=lang+' '+id
+ b.className='button secondary'
+ b.onclick=()=>{setLanguage(lang);playScene(dialog,scene,()=>b.focus())}
+ main.append(b)
+}
+for(const [disposition,voteDeferred,councilNotice] of [['public',false,'late'],['private',true,'early'],['verified',true,'late']]){
+ const b=document.createElement('button')
+ b.textContent=disposition
+ b.className='button secondary'
+ b.onclick=()=>{setLanguage('pl');playScene(dialog,hearing({disposition,voteDeferred,councilNotice}),()=>b.focus(),true)}
+ main.append(b)
+}
+</script></body></html>
