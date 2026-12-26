@@ -76,8 +76,11 @@ self.onmessage = async ({ data }: MessageEvent<{ id: string; sql: string; practi
         const remaining = new Map<string, number>()
         for (const key of goal) remaining.set(key, (remaining.get(key) ?? 0) + 1)
         let matched = 0
+        const marks:string[]=[]
         for (const key of submitted) {
           const count = remaining.get(key) ?? 0
+          marks.push(difference==='order' && goal[marks.length]!==key?'order':
+            count?'ok':remaining.has(key)?'duplicate':'extra')
           if (count) {
             matched++
             remaining.set(key, count - 1)
@@ -123,9 +126,9 @@ self.onmessage = async ({ data }: MessageEvent<{ id: string; sql: string; practi
             catch { checks.push(false) }
           } finally {test.close()}
         }
-        const firstMismatch=submitted.findIndex((key,i)=>difference==='order'?key!==goal[i]:!goal.includes(key))
+        const firstMismatch=marks.findIndex(mark=>mark!=='ok')
         self.postMessage({ columns, rows, difference:data.practice && checks.includes(false)?'variant':difference,
-          checks, firstMismatch, repeated:new Set(submitted).size<submitted.length && new Set(goal).size===goal.length,
+          checks, firstMismatch, marks, repeated:marks.includes('duplicate'),
           swapped, extra: submitted.length - matched,
           missing: goal.length - matched, expectedColumns: expected.columns.length, expectedRows: expected.values.length })
       } finally {

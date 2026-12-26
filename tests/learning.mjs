@@ -84,6 +84,12 @@ assert.ok(reply.stages.at(-1).rows[0][0]>0)
 assert.equal((await run('00','SELECT title,year FROM books WHERE id IN (2,3)')).difference,'variant')
 assert.equal((await run('00','SELECT title,year FROM books WHERE 2020 < year')).difference,null)
 assert.equal((await run('00','SELECT title,year FROM books')).firstMismatch,0)
+assert.deepEqual((await run('00','SELECT title,year FROM books ORDER BY id')).marks,['extra','ok','ok','extra','extra'])
+const doubled=await run('00',practices['00'].answer+' UNION ALL '+practices['00'].answer)
+assert.deepEqual(doubled.marks,['ok','ok','duplicate','duplicate'])
+assert.equal(doubled.missing,0)
+assert.equal((await run('00','SELECT title,year FROM books WHERE year>2023')).missing,1)
+assert.deepEqual((await run('01fill','SELECT id FROM loans WHERE id IN (11,12) ORDER BY id DESC')).marks,['order','order'])
 for(const {number:n} of chapters){
   const study=decodeProgress({}).study
   for(const mode of ['predict','fill','fix','solo']){

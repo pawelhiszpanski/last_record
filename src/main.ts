@@ -3,6 +3,7 @@ import { formatSql } from './querySteps'
 import { hearing, playScene, scenes } from './story'
 import { basicSetup, EditorView } from 'codemirror'
 import { editorKeys } from './editorKeys'
+import { bindLayout, layout, saveLayout } from './layout'
 import { sql, SQLite } from '@codemirror/lang-sql'
 import { setDiagnostics } from '@codemirror/lint'
 import { chapters, missions, tables, type Cell, type Mission, type Medal } from './case'
@@ -28,6 +29,7 @@ type QueryResult = {
   difference: 'columns' | 'rows' | 'order' | 'values' | 'variant' | null
   checks:boolean[]
   firstMismatch:number
+  marks:('ok'|'extra'|'duplicate'|'order')[]
   repeated:boolean
   expectedColumns: number
   expectedRows: number
@@ -102,7 +104,10 @@ function clearWorker() {
   window.clearTimeout(requestTimeout)
 }
 
+let releaseLayout:(()=>void)|undefined
 function clearScreen() {
+  releaseLayout?.()
+  releaseLayout=undefined
   checkpoint()
   stopIntro?.()
   stopIntro = undefined
@@ -1079,7 +1084,7 @@ document.addEventListener('visibilitychange', () => {
 })
 window.addEventListener('pagehide', checkpoint)
 
-let evidenceExpanded = true
+let evidenceExpanded = layout.files
 const evidenceToggleLabel = () => evidenceExpanded ? t('Schowaj akta', 'Hide case file') : t('Pokaż akta', 'Show case file')
 
 function storyTime(id: string) {
@@ -1187,15 +1192,20 @@ function showMission(mission: Mission, snapshot?: Attempt, restarting=false) {
     mission, started: first || document.hidden || snapshot?.complete ? null : performance.now(), complete: snapshot?.complete ?? false }
   const workspace=document.querySelector<HTMLElement>('.workspace')!
   const focusMode=document.querySelector<HTMLButtonElement>('#focus-mode')!
+  releaseLayout=bindLayout(workspace)
   focusMode.onclick=()=>{
     const active=workspace.classList.toggle('focused')
     focusMode.setAttribute('aria-pressed',String(active))
     focusMode.textContent=active?t('Pokaż panele','Show panels'):t('Tryb skupienia','Focus mode')
     editor?.focus()
   }
+  if(layout.focus)focusMode.click()
+  focusMode.addEventListener('click',()=>{layout.focus=workspace.classList.contains('focused');saveLayout()})
   const toggle = document.querySelector<HTMLButtonElement>('#toggle-evidence')!
   toggle.addEventListener('click', () => {
     evidenceExpanded = !evidenceExpanded
+    layout.files=evidenceExpanded
+    saveLayout()
     toggle.setAttribute('aria-expanded', String(evidenceExpanded))
     toggle.setAttribute('aria-label', evidenceToggleLabel())
     toggle.title = evidenceToggleLabel()
@@ -1348,11 +1358,15 @@ function reportError(message: string, input: string) {
   }
 }
 
-function showResults(container: Element, { columns, rows }: QueryResult) {
+function showResults(container: Element, { columns, rows, marks, difference, swapped, missing }: QueryResult) {
+  const compare=difference && difference!=='columns' && difference!=='variant' && !swapped
+  const labels={ok:t('✓ Pasuje','✓ Match'),extra:t('× Nadmiar','× Extra'),duplicate:t('× Powtórzenie','× Duplicate'),order:t('↕ Kolejność','↕ Order')}
   container.innerHTML = `
-    <p class="muted row-count">${t('Liczba wierszy', 'Rows')}: ${rows.length}</p><div class="table-scroll" tabindex="0" aria-label="${t('Tabela wyników', 'Results table')}">
-    <table><thead><tr>${columns.map(column => `<th scope="col">${esc(column)}</th>`).join('')}</tr></thead>
-    <tbody>${rows.map(row => '<tr>' + row.map(value => `<td>${value === null ? '<i>NULL</i>' : value instanceof Uint8Array ? `[BLOB: ${value.length} B]` : esc(value)}</td>`).join('') + '</tr>').join('')}</tbody></table></div>`
+    <p class="muted row-count">${t('Liczba wierszy', 'Rows')}: ${rows.length}
+    ${compare&&missing?`<strong class="missing-count"> · ${t('Brakuje','Missing')}: ${missing}</strong>`:''}</p>
+    <div class="table-scroll" tabindex="0" aria-label="${t('Tabela wyników', 'Results table')}">
+    <table><thead class="${difference==='columns'||swapped?'check-columns':''}"><tr>${compare?'<th scope="col">'+t('Ocena','Check')+'</th>':''}${columns.map(column => `<th scope="col">${esc(column)}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map((row,i) => (compare?`<tr class="mark-${marks[i]}"><td>${labels[marks[i]]}</td>`:'<tr>') + row.map(value => `<td>${value === null ? '<i>NULL</i>' : value instanceof Uint8Array ? `[BLOB: ${value.length} B]` : esc(value)}</td>`).join('') + '</tr>').join('')}</tbody></table></div>`
 }
 
 function resultFeedback(reply: QueryResult, sql: string, answer: string) {
